@@ -1,0 +1,13 @@
+# Attribution and notices
+
+This is an unofficial, independently developed Linux compatibility project for the IRIScan Express 4. It is not affiliated with or endorsed by IRIS, Canon, Avision, or the SANE project.
+
+The implementation adapts files from SANE backends 1.1.1. Original copyright statements, contributor names, license headers, and the SANE linking exception are preserved in the distributed patch and corresponding source. The complete upstream license is in `LICENSE`.
+
+Newly contributed driver modifications in this repository are licensed under
+GPL-2.0-or-later, preserving the applicable upstream SANE terms and linking
+exception for the modified backend.
+
+IRIScan, IRIS, Canon, Avision, SANE, Linux, Pop!_OS, Ubuntu, and other names may be trademarks of their respective owners. Their use here is descriptive only.
+
+No proprietary Windows driver binary, firmware, disassembly, or extracted proprietary resource is distributed by this repository or its public release artifacts.

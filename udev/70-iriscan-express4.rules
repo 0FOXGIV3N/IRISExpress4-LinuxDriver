@@ -1,0 +1,1 @@
+ACTION=="add|change", SUBSYSTEM=="scsi_generic", KERNEL=="sg*", ATTRS{idVendor}=="0a38", ATTRS{idProduct}=="0161", MODE="0660", TAG+="uaccess"

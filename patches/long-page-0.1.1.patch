@@ -1,0 +1,75 @@
+diff --git a/backend/avision.c b/backend/avision.c
+index d20626b..33bf679 100644
+--- a/backend/avision.c
++++ b/backend/avision.c
+@@ -1570,6 +1570,8 @@ Lexmark X4500 MFP
+ #define FILM_X_RANGE 1.0 /* really ? */
+ #define FILM_Y_RANGE 1.0
+ #define SHEETFEED_Y_RANGE 14.0
++#define IRISCAN_LONG_PAGE_MM 914.4
++#define IRISCAN_STANDARD_PAGE_MM 355.6
+ 
+ #define AVISION_CONFIG_FILE "avision.conf"
+ 
+@@ -3448,6 +3450,13 @@ compute_parameters (Avision_Scanner* s)
+     s->avdimen.hw_yres = s->val[OPT_RESOLUTION].w;
+   }
+ 
++  if (s->av_con.novatek_msdc && s->avdimen.hw_yres > 300 &&
++      SANE_UNFIX (s->val[OPT_BR_Y].w) -
++      SANE_UNFIX (s->val[OPT_TL_Y].w) > IRISCAN_STANDARD_PAGE_MM) {
++    DBG (1, "sane_compute_parameters: IRIScan long page requires 300 DPI or lower\n");
++    return SANE_STATUS_INVAL;
++  }
++
+   DBG (3, "sane_compute_parameters: tlx: %f, tly: %f, brx: %f, bry: %f\n",
+        SANE_UNFIX (s->val[OPT_TL_X].w), SANE_UNFIX (s->val[OPT_TL_Y].w),
+        SANE_UNFIX (s->val[OPT_BR_X].w), SANE_UNFIX (s->val[OPT_BR_Y].w));
+@@ -5297,6 +5306,11 @@ get_double ( &(result[48] ) ));
+       (double)get_double (&(result[85])) * MM_PER_INCH / base_dpi + .1;
+     dev->inquiry_y_ranges [AV_ADF_DIM] =
+       (double)get_double (&(result[87])) * MM_PER_INCH / base_dpi;
++
++    /* The verified Windows long-page table advertises 36 inch crop mode at
++       300 DPI and below. Firmware stage-3 EOP still terminates short media. */
++    if (av_con.novatek_msdc)
++      dev->inquiry_y_ranges [AV_ADF_DIM] = IRISCAN_LONG_PAGE_MM;
+   }
+ 
+   dev->inquiry_tune_scan_length = BIT(result[94],2);
+@@ -6834,6 +6848,12 @@ set_window (Avision_Scanner* s)
+   if (s->val[OPT_PAPERLEN].w != SANE_FALSE) {
+      set_double (cmd.window.descriptor.paper_length, (int)((double)30.0*1200));
+   }
++  if (s->av_con.novatek_msdc) {
++    int paper_length = line_count * 1200 / s->avdimen.hw_yres;
++    if (paper_length > 0xffff)
++      return SANE_STATUS_INVAL;
++    set_double (cmd.window.descriptor.paper_length, paper_length);
++  }
+ 
+   if ( !(dev->hw->feature_type & AV_FUJITSU) )
+     {
+@@ -7509,7 +7529,9 @@ init_options (Avision_Scanner* s)
+ 
+   dev->x_range.max = SANE_FIX ( (int)dev->inquiry_x_ranges[s->source_mode_dim]);
+   dev->x_range.quant = 0;
+-  dev->y_range.max = SANE_FIX ( (int)dev->inquiry_y_ranges[s->source_mode_dim]);
++  dev->y_range.max = s->av_con.novatek_msdc ?
++    SANE_FIX (dev->inquiry_y_ranges[s->source_mode_dim]) :
++    SANE_FIX ((int)dev->inquiry_y_ranges[s->source_mode_dim]);
+   dev->y_range.quant = 0;
+ 
+   /* resolution */
+@@ -9483,8 +9505,9 @@ sane_control_option (SANE_Handle handle, SANE_Int option,
+ 	  /* set side-effects */
+ 	  dev->x_range.max =
+ 	    SANE_FIX ( dev->inquiry_x_ranges[s->source_mode_dim]);
+-	  dev->y_range.max =
+-	    SANE_FIX ( dev->inquiry_y_ranges[s->source_mode_dim]);
++	  dev->y_range.max = s->av_con.novatek_msdc ?
++	    SANE_FIX (dev->inquiry_y_ranges[s->source_mode_dim]) :
++	    SANE_FIX ((int)dev->inquiry_y_ranges[s->source_mode_dim]);
+ 
+           if (s->hw->hw->feature_type & AV_ADF_FLIPPING_DUPLEX && s->source_mode == AV_ADF_DUPLEX) {
+             s->opt[OPT_ADF_FLIP].cap &= ~SANE_CAP_INACTIVE;

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=IRIScan Document Scanner
+Comment=Scan with the IRIScan Express 4 native SANE backend
+Exec=/opt/iriscan-express4/bin/iriscan-document-scanner
+TryExec=/usr/bin/simple-scan
+Icon=scanner
+Terminal=false
+Categories=Graphics;Scanning;
+StartupNotify=true

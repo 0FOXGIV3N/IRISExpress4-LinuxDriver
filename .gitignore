@@ -1,0 +1,17 @@
+dist/
+build/work/
+build/package-root/
+build/source-stage/
+*.deb
+*.tar.gz
+!third_party/sane-backends_1.1.1.orig.tar.gz
+SHA256SUMS
+!third_party/SHA256SUMS
+*.log
+*.raw
+*.pnm
+*.ppm
+*.png
+*.jpg
+*.jpeg
+*~
