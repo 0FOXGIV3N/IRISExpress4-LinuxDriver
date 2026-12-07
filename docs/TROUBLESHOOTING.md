@@ -53,3 +53,34 @@ document content.
 ## Reporting safely
 
 Redact document data, names, usernames, local paths, serial numbers, IP addresses, and tokens from logs before opening a public issue. Never upload raw scans unless they contain only synthetic, non-private test patterns.
+
+## Long receipts stop at approximately 14 inches
+
+An older manually installed backend or user-local desktop
+launcher may take precedence over the packaged driver.
+
+Verify the installed package:
+
+    dpkg-query -W iriscan-express4
+
+Close all running Document Scanner instances and launch
+the packaged application directly:
+
+    /opt/iriscan-express4/bin/iriscan-document-scanner
+
+If this resolves the problem, inspect any older user-local
+launcher and desktop entry. Back them up before removing
+them from the application search path.
+
+Use the packaged scanimage utility to identify the scanner:
+
+    /opt/iriscan-express4/bin/iriscan-scanimage -L
+
+At 300 DPI, the extended backend advertises a maximum
+scan height of 914.4 mm. The full 36-inch physical
+scanning length remains unqualified.
+
+If detection fails after installation, disconnect the
+scanner for 15 seconds and reconnect it before retrying.
+
+Do not run the scanning application as root.
