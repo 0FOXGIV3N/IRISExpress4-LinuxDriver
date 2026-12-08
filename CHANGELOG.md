@@ -1,14 +1,22 @@
 # Changelog
 
-## 0.1.1 — 2026-12-07
+## 0.1.2 — release candidate
 
-- Initial public release.
-- Native SANE support for IRIScan Express 4 firmware 0.11.
-- 300 DPI, RGB 8-bit, simplex scanning.
-- Automatic end-of-paper detection.
-- Standard-page and long-receipt support.
-- Maximum configured geometry increased to 36 inches at 300 DPI or below.
-- Long-page acquisition physically demonstrated through approximately 21.17 inches.
-- Isolated `/opt/iriscan-express4` runtime and Document Scanner launcher.
-- Exact device-specific regular-user udev permission rule.
-- Reproducible Debian and corresponding-source builds.
+- Add opt-in physical-button scanning.
+- Add automatic local PNG output and optional JPEG output.
+- Add user configuration for destination, format, and filename prefix.
+- Add continuous controller and disabled-by-default systemd user service.
+- Add monitoring-time USB recovery and dynamic SANE rediscovery.
+- Add explicit manual Document Scanner ownership handoff.
+- Add safe development-service migration with state restoration and rollback.
+- Route the desktop-menu launcher through ownership handoff.
+- Preserve the exact 0.1.1 scanner backend and manual workflow.
+
+## 0.1.1
+
+- Add validated long-page support with automatic firmware EOP.
+- Package the isolated native SANE backend and launchers under `/opt`.
+
+## 0.1.0
+
+- Initial private working native 300-DPI RGB simplex implementation.

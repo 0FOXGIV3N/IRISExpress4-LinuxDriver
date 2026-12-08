@@ -1,270 +1,171 @@
 # IRIScan Express 4 Native Linux Driver
 
-Unofficial, independently developed native Linux support for the **IRIScan Express 4** document scanner (`USB 0a38:0161`). The project integrates the scanner with SANE and the existing GNOME/Pop!_OS **Document Scanner** application (`simple-scan`).
+Unofficial native Linux support for the **IRIScan Express 4** document scanner
+(`USB 0a38:0161`, validated firmware `0.11`). The project integrates with SANE,
+GNOME/Pop!_OS Document Scanner, and an optional physical-button scanning
+service.
 
-No Windows installation, Wine, virtual machine, OCR service, barcode recognizer, cloud service, or document-content extraction is required or included.
+No Windows runtime, Wine, virtual machine, OCR, barcode recognition, cloud
+service, network transfer, or document-content extraction is included.
 
-> This project is not affiliated with or endorsed by IRIS, Canon, Avision, the SANE project, or their respective owners. Product names are used only to identify compatible hardware.
+> This project is not affiliated with or endorsed by IRIS, Canon, Avision, the
+> SANE project, or their respective owners.
 
-## Compatibility
-
-Successfully tested on two independent machines running:
+## Validated platform and functions
 
 - Pop!_OS 22.04 LTS, amd64
 - SANE 1.1.1
-- IRIScan Express 4
-- USB VID:PID `0a38:0161`
-- Scanner firmware revision `0.11`
-
-Other Linux distributions, SANE releases, CPU architectures, and firmware revisions are currently unqualified.
-
-## Supported functionality
-
-- 300 DPI
-- RGB 8-bit color
-- Simplex sheet-fed scanning
+- 300 DPI, RGB 8-bit, simplex, ADF Front
 - Automatic firmware end-of-paper detection
-- Standard documents
-- Long receipts
-- Native SANE and Document Scanner integration
-- Regular-user access through an exact device-specific udev rule
-- Acquired image length demonstrated through approximately **21.17 inches**
-- Configured maximum geometry of **36 inches / 914.4 mm**
+- Standard documents and long receipts
+- Physical-button detection and one-touch local saving
+- Lossless PNG output; optional JPEG with an existing local converter
+- Continuous foreground and systemd user operation
+- Start while disconnected and monitoring-time USB recovery
+- Dynamic scanner discovery without assuming a fixed `/dev/sgN`
+- Explicit ownership handoff to Document Scanner
+- Regular-user access without `disk` group membership
 
-The full 36-inch length has not yet been physically validated.
+The exact validated backend is unchanged from v0.1.1:
 
-## Quick installation
-
-### 1. Download the release files
-
-```sh
-wget https://github.com/0FOXGIV3N/IRISExpress4-LinuxDriver/releases/download/v0.1.1/iriscan-express4_0.1.1_amd64.deb
-wget https://github.com/0FOXGIV3N/IRISExpress4-LinuxDriver/releases/download/v0.1.1/SHA256SUMS
+```text
+2ce0d445c53a05dc3b944341c5524d7441d5a4c90d945cd60c72fbf24c5fb975
 ```
 
-### 2. Verify the installer
+## Install v0.1.2
+
+Download these release assets:
+
+```text
+iriscan-express4_0.1.2_amd64.deb
+iriscan-express4_0.1.2_source.tar.gz
+SHA256SUMS
+```
+
+Verify and inspect before installation:
 
 ```sh
 sha256sum -c SHA256SUMS --ignore-missing
+dpkg-deb --info iriscan-express4_0.1.2_amd64.deb
+dpkg-deb --contents iriscan-express4_0.1.2_amd64.deb
+sudo apt install ./iriscan-express4_0.1.2_amd64.deb
 ```
 
-Confirm that `iriscan-express4_0.1.1_amd64.deb` reports `OK`.
-
-### 3. Inspect and install
-
-```sh
-dpkg-deb --info iriscan-express4_0.1.1_amd64.deb
-dpkg-deb --contents iriscan-express4_0.1.1_amd64.deb
-sudo apt install ./iriscan-express4_0.1.1_amd64.deb
-```
-
-Disconnect the scanner for at least 15 seconds, then reconnect it.
-
-### 4. Verify regular-user detection
-
-Run without `sudo`:
+Installation does not enable or start automatic scanning. Reconnect the scanner
+and verify as the regular desktop user:
 
 ```sh
 /opt/iriscan-express4/bin/iriscan-scanimage -L
 ```
 
-Expected device description:
+See [docs/INSTALL.md](docs/INSTALL.md) for fresh install, upgrade from v0.1.1,
+development-unit migration, removal, and rollback.
 
-```text
-IRIS IRIScan Express 4
-```
+## Manual scanning
 
-### 5. Scan
+Launch **IRIScan Document Scanner** from the desktop menu. The menu entry uses
+the ownership-handoff helper: it stops automatic monitoring when active,
+launches the packaged GUI, and resumes monitoring after the GUI closes.
 
-Launch **IRIScan Document Scanner** from the application menu, or run:
-
-```sh
-/opt/iriscan-express4/bin/iriscan-document-scanner
-```
-
-Recommended settings:
-
-- Single page / simplex
-- Color
-- 300 DPI
-- Automatic or maximum page size for receipts
-
-Document Scanner provides PNG and JPEG export.
-
-## Building from source
-
-### Prerequisites
-
-On Pop!_OS/Ubuntu 22.04:
+Command-line equivalent:
 
 ```sh
-sudo apt update
-sudo apt install --no-install-recommends \
-  build-essential binutils dpkg-dev git patch python3 tar gzip coreutils
+/opt/iriscan-express4/bin/iriscan-document-scanner-handoff
 ```
 
-Runtime packages used by the resulting installer:
+## Physical-button scanning
+
+Foreground test:
 
 ```sh
-sudo apt install libsane1 sane-utils simple-scan udev
+/opt/iriscan-express4/bin/iriscan-one-touch --max-scans 1
 ```
 
-### Clone
+Insert a document and press the scanner button. The controller acquires through
+the validated variable-height PPM path, converts and validates the configured
+output, atomically saves it without overwriting files, and returns to monitoring.
+
+Background service commands:
 
 ```sh
-git clone https://github.com/0FOXGIV3N/IRISExpress4-LinuxDriver.git
-cd IRISExpress4-LinuxDriver
+systemctl --user daemon-reload
+systemctl --user start iriscan-one-touch.service
+systemctl --user status iriscan-one-touch.service
+journalctl --user -u iriscan-one-touch.service -n 100 --no-pager
+systemctl --user stop iriscan-one-touch.service
 ```
 
-### Verify the included upstream source
-
-The redistributable pristine SANE source is included at:
-
-```text
-third_party/sane-backends_1.1.1.orig.tar.gz
-```
-
-Verify it:
+Optional startup at login, only with explicit user approval:
 
 ```sh
-(cd third_party && sha256sum -c SHA256SUMS)
+systemctl --user enable iriscan-one-touch.service
 ```
 
-Expected SHA-256:
+Default output configuration:
 
-```text
-4caa9155b797e8b83abc88bcbfc8212155d388311c3ba077bbcf9c98ed78ca0e
+```ini
+[output]
+destination = ~/Documents/Scans
+format = png
+prefix = Scan
 ```
 
-### Build the Debian package and corresponding source
+See [docs/ONE_TOUCH.md](docs/ONE_TOUCH.md) for configuration, JPEG support, USB
+recovery, ownership handoff, and service operation.
+
+## Upgrade and rollback
+
+Normal upgrade from v0.1.1:
+
+```sh
+sudo apt install ./iriscan-express4_0.1.2_amd64.deb
+```
+
+User configuration and scanned documents are not package-owned. Public v0.1.1
+is retained as the stable rollback release. Follow the verified backup and
+service-cleanup procedure in [docs/INSTALL.md](docs/INSTALL.md) before downgrade.
+
+## Build and corresponding source
+
+The release includes the complete corresponding-source archive. Verify a
+byte-identical rebuild with:
 
 ```sh
 ./build/build-package.sh
 ./build/build-source-archive.sh
 ```
 
-Official release builds enforce the validated backend SHA-256 and stop if the
-compiler output differs. A legitimate local build on another compiler or
-distribution may continue explicitly in source-build mode:
-
-```sh
-IRISCAN_ALLOW_COMPILER_VARIANCE=1 ./build/build-package.sh
-```
-
-Source-build mode prints the expected and actual backend checksums. It does
-not mean that the locally produced binary has received the release's hardware
-validation; test it before installation or redistribution.
-
-Expected outputs:
-
-```text
-dist/iriscan-express4_0.1.1_amd64.deb
-dist/iriscan-express4_0.1.1_source.tar.gz
-dist/SHA256SUMS
-```
-
-Verify package metadata and contents:
-
-```sh
-dpkg-deb --info dist/iriscan-express4_0.1.1_amd64.deb
-dpkg-deb --contents dist/iriscan-express4_0.1.1_amd64.deb
-(cd dist && sha256sum -c SHA256SUMS)
-```
-
-Install or remove with:
-
-```sh
-sudo apt install ./dist/iriscan-express4_0.1.1_amd64.deb
-sudo apt remove iriscan-express4
-```
-
-The build is self-contained and requires no external project-specific build service or private dependency.
-
-## Architecture
-
-The scanner presents as a USB Mass Storage Bulk-Only Transport device with SCSI direct-access identity rather than the standard SCSI scanner peripheral type. The driver consists of a narrowly scoped adaptation of SANE's Avision backend:
-
-1. **Identity isolation** — the Linux SG path admits direct-access type only when standard INQUIRY exactly matches vendor `IRIS`, product `IRIScanExpress4`, and firmware `0.11`.
-2. **NovaTek transport** — Avision scanner commands are encapsulated through the scanner's NovaTek command and service-control protocol over SG_IO.
-3. **Image streaming** — firmware image blocks are retrieved using the native C3 memory-read path, with firmware-provided addresses, bounded lengths, overflow checks, service locking, and exact transfer validation.
-4. **Raster conversion** — firmware planar R/G/B channel lines are cropped and converted to interleaved RGB expected by SANE.
-5. **Long-page geometry** — the exact scanner path advertises up to 914.4 mm at 300 DPI or below; firmware stage-3 EOP terminates shorter pages automatically.
-6. **Isolated runtime** — the backend and SANE configuration live in `/opt/iriscan-express4`. Distribution SANE libraries and backends are not replaced.
-7. **Permissions** — an exact `0a38:0161` udev rule grants active-seat access to the scanner's `scsi_generic` node without adding users to the `disk` group.
-
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for further details.
-
-## Troubleshooting
-
-### Scanner is not detected
-
-Optional troubleshooting tools:
-
-```sh
-sudo apt install lsscsi acl usbutils
-```
-
-```sh
-lsusb -d 0a38:0161
-/opt/iriscan-express4/bin/iriscan-scanimage -L
-```
-
-If USB is present but SANE is not, disconnect for 15 seconds, reconnect, and rerun detection. Do not assume the scanner remains `/dev/sg1`.
-
-### Permission denied
-
-Find the current `sg` node and inspect its ACL:
-
-```sh
-lsscsi -g
-getfacl /dev/sgN
-```
-
-The active desktop user should have `rw-`. Do **not** add the user to the `disk` group. Reconnect after installation so the packaged udev rule is applied.
-
-### Initialization or transport failure
-
-- Confirm firmware revision `0.11`.
-- Close other scanner applications.
-- Disconnect for 15 seconds and reconnect.
-- Use the packaged launchers, not the distribution's unmodified Avision backend directly.
-
-### Wrong application or settings
-
-Launch `/opt/iriscan-express4/bin/iriscan-document-scanner`. Select Color, 300 DPI, simplex. Alternate modes are not qualified.
-
-### Long document is truncated
-
-Use automatic or maximum page size. Keep resolution at 300 DPI. The longest physically demonstrated image is approximately 21.17 inches; 36 inches is configured but unverified.
-
-More guidance is in [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
-Security-specific behavior and the upstream `mktemp` assessment are documented
-in [docs/SECURITY.md](docs/SECURITY.md).
+These scripts extract the accepted corresponding source, rebuild in an isolated
+work directory, and compare the results with the checked-in release assets.
+See [docs/BUILD.md](docs/BUILD.md).
 
 ## Known limitations
 
-- A crooked or skewed image has been observed. Its frequency and cause have not been established.
-- Automatic deskew is not implemented.
-- Full 36-inch physical scanning is not validated.
-- Alternate resolutions, grayscale, line-art, and duplex modes are not qualified.
-- Mid-scan cancellation and recovery are not qualified.
-- PNG/JPEG export is supplied by Document Scanner, not the backend.
-- Other firmware revisions, distributions, SANE releases, and architectures are not qualified.
+- Full 36-inch physical scanning remains untested.
+- Exact physical length and edge-to-edge reproduction were not established for
+  the accepted long automatic documents.
+- Disconnect during active acquisition is untested; monitoring-time recovery is
+  supported.
+- Actual SG renumbering within one running session is untested, though different
+  physical machines used `/dev/sg0` and `/dev/sg1`.
+- Optional JPEG hardware acceptance is untested.
+- Concurrent scanner ownership is unsupported; use the handoff helper.
+- Other firmware revisions, distributions, architectures, resolutions,
+  grayscale, line-art, and duplex are unqualified.
+- Deskew and image enhancement are not implemented.
 
-These limitations are intentionally not addressed in version 0.1.1.
+See [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md) and
+[docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
 
-## Uninstallation
+## Security and privacy
 
-```sh
-sudo apt remove iriscan-express4
-```
+The package grants active-seat access only to USB `0a38:0161` and additionally
+requires the exact scanner identity. It does not add users to the `disk` group
+or replace distribution SANE. Scans remain local. See
+[docs/SECURITY.md](docs/SECURITY.md).
 
-This removes the `/opt/iriscan-express4` runtime, desktop entry, isolated configuration, and device-specific udev rule. Distribution SANE packages and configuration remain intact.
+## License
 
-## License, attribution, and contributions
-
-The backend adaptation is distributed under the same GPL-2.0-or-later terms and SANE linking exception as the upstream SANE backend source. See [LICENSE](LICENSE) and [NOTICE](NOTICE). Upstream copyright and author notices remain in the patch and corresponding source.
-
-Report issues through the repository's GitHub Issues page. Include distribution, architecture, SANE version, firmware revision, exact command, and sanitized logs. **Remove names, document contents, serial numbers, local paths, IP addresses, and other personal information before posting logs.**
-
-Contributions should remain narrowly scoped, preserve device identity checks, and avoid proprietary code or data. Hardware support is unofficial and provided without warranty.
+The SANE backend adaptation follows upstream GPL-2.0-or-later terms and the SANE
+linking exception. Runtime helpers and release tooling are GPL-2.0-or-later.
+See [LICENSE](LICENSE), [NOTICE](NOTICE), and `packaging/copyright`.

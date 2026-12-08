@@ -1,23 +1,23 @@
-# Debian packaging
+# v0.1.2 packaging
 
-`build/build-package.sh` creates an amd64 Debian package for Pop!_OS/Ubuntu 22.04. The package installs an isolated backend under `/opt/iriscan-express4`, a desktop launcher, and one exact VID:PID udev rule. It does not overwrite distribution SANE files.
+The accepted Debian package and corresponding source are under `dist/`.
+`build/build-package.sh` and `build/build-source-archive.sh` perform
+byte-identical rebuild checks from the accepted corresponding-source archive.
 
-The build uses only allowlisted repository files and the included pristine SANE source. It verifies the backend against `build/VALIDATED_BACKEND_SHA256` before packaging.
+The package installs:
 
-Checksum enforcement is strict by default for official release builds. Local
-builds with a different compiler may explicitly set
-`IRISCAN_ALLOW_COMPILER_VARIANCE=1`; the resulting binary is not represented
-as the validated official backend.
+- isolated runtime under `/opt/iriscan-express4`;
+- exact device-specific udev rule;
+- desktop entry using manual ownership handoff;
+- disabled systemd user unit under `/usr/lib/systemd/user`;
+- complete corresponding source and public documentation.
 
-Inspect before installation:
+Installation never starts or enables automatic scanning. User configuration and
+scan destinations remain outside package ownership. See `docs/INSTALL.md` for
+upgrade, migration, removal, and rollback.
 
-```sh
-dpkg-deb --info dist/iriscan-express4_0.1.1_amd64.deb
-dpkg-deb --contents dist/iriscan-express4_0.1.1_amd64.deb
-rm -rf /tmp/iriscan-control
-dpkg-deb --control dist/iriscan-express4_0.1.1_amd64.deb /tmp/iriscan-control
-cat /tmp/iriscan-control/postinst
-cat /tmp/iriscan-control/postrm
+Accepted backend SHA-256:
+
+```text
+2ce0d445c53a05dc3b944341c5524d7441d5a4c90d945cd60c72fbf24c5fb975
 ```
-
-The maintainer scripts only reload udev rules, trigger `scsi_generic`, and refresh the desktop database when those tools exist.

@@ -1,0 +1,18 @@
+[Unit]
+Description=IRIScan Express 4 one-touch scanning controller
+Documentation=file:/opt/iriscan-express4/share/doc/ONE-TOUCH.md
+
+[Service]
+Type=simple
+ExecStart=/opt/iriscan-express4/bin/iriscan-one-touch --interval 0.5
+StandardOutput=journal
+StandardError=journal
+UMask=0077
+Restart=no
+KillMode=mixed
+KillSignal=SIGTERM
+TimeoutStopSec=120
+SyslogIdentifier=iriscan-one-touch
+
+[Install]
+WantedBy=default.target

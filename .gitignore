@@ -1,11 +1,14 @@
-dist/
 build/work/
+build/work-v0.1.2-*/
 build/package-root/
 build/source-stage/
 *.deb
 *.tar.gz
+!dist/*.deb
+!dist/*_source.tar.gz
 !third_party/sane-backends_1.1.1.orig.tar.gz
 SHA256SUMS
+!dist/SHA256SUMS
 !third_party/SHA256SUMS
 *.log
 *.raw

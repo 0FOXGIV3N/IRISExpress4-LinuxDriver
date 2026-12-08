@@ -1,0 +1,33 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: SANE backends and IRIScan Express 4 Linux integration
+Source: https://gitlab.com/sane-project/backends
+
+Files: *
+Copyright: SANE Project contributors; see individual source-file headers
+License: GPL-2.0-or-later-with-SANE-exception
+ Most backend library files are distributed under GNU GPL version 2 or later
+ with the SANE linking exception. The exception permits linking a program with
+ a backend library without affecting the licensing status of that program.
+ Individual file headers are authoritative. The complete pristine source,
+ COPYING file, LICENSE clarification, and file-level notices are included in
+ the corresponding-source archive.
+ .
+ On Debian systems, the complete GNU GPL version 2 text is available at
+ /usr/share/common-licenses/GPL-2.
+
+Files: m13/iriscan-one-touch.py
+ m13/iriscan-document-scanner-handoff
+ packaging/iriscan-migrate-development-service
+ packaging/iriscan-one-touch.service
+ docs/v0.1.2/*
+ packaging/build-package-0.1.2.sh
+ packaging/build-source-0.1.2.sh
+Copyright: IRIScan Express 4 Linux Driver Project contributors
+License: GPL-2.0-or-later
+ This work is free software; you may redistribute it and/or modify it under the
+ terms of the GNU General Public License as published by the Free Software
+ Foundation; either version 2 of the License, or (at your option) any later
+ version.
+ .
+ On Debian systems, the complete GNU GPL version 2 text is available at
+ /usr/share/common-licenses/GPL-2.

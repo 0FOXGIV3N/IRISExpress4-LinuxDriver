@@ -1,70 +1,78 @@
-# Build guide
+# Build and reproducibility guide
 
 ## Supported build host
 
-Pop!_OS 22.04 or Ubuntu 22.04, amd64.
+Pop!_OS 22.04 or Ubuntu 22.04, amd64, using the toolchain documented by the
+corresponding-source archive.
 
 ## Dependencies
 
 ```sh
 sudo apt update
 sudo apt install --no-install-recommends \
-  build-essential binutils dpkg-dev git patch python3 tar gzip coreutils
+  build-essential binutils dpkg-dev patch python3 tar gzip coreutils
 ```
 
-## Inputs
+No proprietary Windows component or network build service is used.
 
-The repository includes the pristine upstream archive and checksum:
+## Accepted source and artifacts
+
+```text
+dist/iriscan-express4_0.1.2_amd64.deb
+dist/iriscan-express4_0.1.2_source.tar.gz
+dist/SHA256SUMS
+```
+
+Verify first:
 
 ```sh
-(cd third_party && sha256sum -c SHA256SUMS)
+(cd dist && sha256sum -c SHA256SUMS)
 ```
 
-No proprietary Windows component is needed or accepted by the build.
+Accepted identities:
 
-## Build
+```text
+cd642b68683c5df61ebdced3b272ec47832e089454838e6248d265204a1d9664  iriscan-express4_0.1.2_amd64.deb
+af36e5ba9cf4e856e6ecde14f616465a75fc3dcc033fba6b8caed8b5a6aeabe2  iriscan-express4_0.1.2_source.tar.gz
+```
+
+## Byte-identical verification
 
 ```sh
 ./build/build-package.sh
 ./build/build-source-archive.sh
 ```
 
-The default is strict release mode: `build-package.sh` requires the backend to
-match `build/VALIDATED_BACKEND_SHA256` byte-for-byte. This protects official
-reproducible artifacts.
+The scripts:
 
-Different GCC/binutils versions can legitimately produce different bytes from
-the same source. For a local, non-official source build, opt in explicitly:
+1. verify the accepted corresponding-source archive;
+2. extract it under `build/work-v0.1.2-*`;
+3. run its self-contained build scripts;
+4. compare rebuilt outputs byte-for-byte with accepted release assets;
+5. fail if any byte differs.
 
-```sh
-IRISCAN_ALLOW_COMPILER_VARIANCE=1 ./build/build-package.sh
-```
-
-The script reports both checksums and continues. Such a binary is not the
-hardware-validated official build and must be tested independently.
-
-Outputs:
+The backend build also enforces:
 
 ```text
-dist/iriscan-express4_0.1.1_amd64.deb
-dist/iriscan-express4_0.1.1_source.tar.gz
-dist/SHA256SUMS
+2ce0d445c53a05dc3b944341c5524d7441d5a4c90d945cd60c72fbf24c5fb975
 ```
 
-## Verification
+## Inspection
 
 ```sh
-(cd dist && sha256sum -c SHA256SUMS)
-dpkg-deb --info dist/iriscan-express4_0.1.1_amd64.deb
-dpkg-deb --contents dist/iriscan-express4_0.1.1_amd64.deb
+dpkg-deb --info dist/iriscan-express4_0.1.2_amd64.deb
+dpkg-deb --contents dist/iriscan-express4_0.1.2_amd64.deb
 rm -rf /tmp/iriscan-control
-dpkg-deb --control dist/iriscan-express4_0.1.1_amd64.deb /tmp/iriscan-control
+dpkg-deb --control dist/iriscan-express4_0.1.2_amd64.deb /tmp/iriscan-control
 less /tmp/iriscan-control/postinst
 less /tmp/iriscan-control/postrm
 ```
 
-The packaged backend SHA-256 must equal the value recorded in `build/VALIDATED_BACKEND_SHA256`.
+Maintainer scripts reload the exact udev rule and desktop database when those
+tools exist. They do not start or enable the user service.
 
-## Reproducibility
+## Visible runtime source
 
-Scripts normalize archive ownership, ordering, timestamps, paths, and gzip metadata. Running both scripts twice from unchanged sources should produce identical SHA-256 values.
+The repository exposes one-touch source under `controller/`, `launcher/`,
+`systemd/`, and `tools/`. The release source archive is the authoritative,
+self-contained corresponding source for the exact binary artifact.

@@ -1,0 +1,6 @@
+[output]
+# The default destination if this setting is omitted is ~/Documents/Scans.
+destination = ~/Documents/Scans
+# Supported values: png (default) or jpeg.
+format = png
+prefix = Scan

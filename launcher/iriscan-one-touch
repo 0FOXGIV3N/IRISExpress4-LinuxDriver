@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+PREFIX=/opt/iriscan-express4
+unset SANE_AVISION_NOVATEK_RAW SANE_DEBUG_AVISION
+export LD_LIBRARY_PATH="$PREFIX/lib/sane${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export SANE_CONFIG_DIR="$PREFIX/etc/sane.d"
+export SANE_SCSICMD_TIMEOUT=10
+exec /usr/bin/python3 "$PREFIX/libexec/iriscan-one-touch.py" "$@"

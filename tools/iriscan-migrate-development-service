@@ -1,0 +1,174 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-2.0-or-later
+set -eu
+
+UNIT=iriscan-one-touch.service
+CONFIG_HOME=${XDG_CONFIG_HOME:-"$HOME/.config"}
+DATA_HOME=${XDG_DATA_HOME:-"$HOME/.local/share"}
+USER_UNIT_DIR="$CONFIG_HOME/systemd/user"
+USER_UNIT="$USER_UNIT_DIR/$UNIT"
+USER_HELPER="$HOME/.local/bin/iriscan-document-scanner-handoff"
+PACKAGED_UNIT=${IRISCAN_PACKAGED_UNIT:-/usr/lib/systemd/user/iriscan-one-touch.service}
+STAMP=$(date +%Y%m%d-%H%M%S)
+BACKUP_DIR="$DATA_HOME/iriscan-express4/migration-$STAMP"
+rollback_needed=0
+success=0
+helper_present=0
+
+if [ ! -f "$PACKAGED_UNIT" ]; then
+    printf 'Packaged unit is missing: %s\n' "$PACKAGED_UNIT" >&2
+    exit 1
+fi
+if [ ! -f "$USER_UNIT" ]; then
+    printf 'No development unit to migrate: %s\n' "$USER_UNIT"
+    exit 0
+fi
+
+original_fragment=$(systemctl --user show "$UNIT" -p FragmentPath --value)
+if [ -z "$original_fragment" ] || \
+   [ "$(readlink -f "$original_fragment")" != "$(readlink -f "$USER_UNIT")" ]; then
+    printf 'Refusing migration: active fragment is not the development unit: %s\n' \
+      "$original_fragment" >&2
+    exit 1
+fi
+
+active_state=$(systemctl --user is-active "$UNIT" 2>/dev/null || true)
+enabled_state=$(systemctl --user is-enabled "$UNIT" 2>/dev/null || true)
+case "$active_state" in
+    active) was_active=1 ;;
+    *) was_active=0 ;;
+esac
+case "$enabled_state" in
+    enabled) was_enabled=1 ;;
+    enabled-runtime) was_enabled=2 ;;
+    *) was_enabled=0 ;;
+esac
+
+umask 077
+mkdir -p "$BACKUP_DIR"
+cp -a "$USER_UNIT" "$BACKUP_DIR/$UNIT.development"
+cmp -s "$USER_UNIT" "$BACKUP_DIR/$UNIT.development" || {
+    printf 'Development unit backup verification failed.\n' >&2
+    exit 1
+}
+if [ -e "$USER_HELPER" ] || [ -L "$USER_HELPER" ]; then
+    helper_present=1
+    cp -a "$USER_HELPER" "$BACKUP_DIR/iriscan-document-scanner-handoff.development"
+    cmp -s "$USER_HELPER" "$BACKUP_DIR/iriscan-document-scanner-handoff.development" || {
+        printf 'Development helper backup verification failed.\n' >&2
+        exit 1
+    }
+fi
+cat > "$BACKUP_DIR/original-state" <<EOF
+active=$active_state
+enabled=$enabled_state
+unit=$USER_UNIT
+helper=$USER_HELPER
+fragment=$original_fragment
+EOF
+
+rollback()
+{
+    set +e
+    printf 'Migration failed; restoring development service from %s\n' "$BACKUP_DIR" >&2
+    mkdir -p "$USER_UNIT_DIR"
+    cp -a "$BACKUP_DIR/$UNIT.development" "$USER_UNIT"
+    if [ "$helper_present" -eq 1 ]; then
+        mkdir -p "$(dirname "$USER_HELPER")"
+        cp -a "$BACKUP_DIR/iriscan-document-scanner-handoff.development" "$USER_HELPER"
+    fi
+    systemctl --user daemon-reload
+    case "$was_enabled" in
+        1) systemctl --user enable "$UNIT" ;;
+        2) systemctl --user enable --runtime "$UNIT" ;;
+        *) systemctl --user disable "$UNIT" ;;
+    esac
+    if [ "$was_active" -eq 1 ]; then
+        systemctl --user start "$UNIT"
+    else
+        systemctl --user stop "$UNIT"
+    fi
+}
+
+on_exit()
+{
+    status=$?
+    trap - EXIT HUP INT TERM
+    if [ "$rollback_needed" -eq 1 ] && [ "$success" -ne 1 ]; then
+        rollback
+    fi
+    exit "$status"
+}
+trap on_exit EXIT
+trap 'exit 1' HUP INT TERM
+rollback_needed=1
+
+# This is the first state-changing operation; all backups are verified above.
+systemctl --user disable --now "$UNIT"
+
+for link in "$USER_UNIT_DIR"/*.wants/"$UNIT"
+do
+    [ -L "$link" ] || continue
+    printf 'Startup symlink remained after disable: %s\n' "$link" >&2
+    exit 1
+done
+
+rm -f "$USER_UNIT"
+if [ "$helper_present" -eq 1 ]; then
+    rm -f "$USER_HELPER"
+fi
+systemctl --user daemon-reload
+
+fragment=$(systemctl --user show "$UNIT" -p FragmentPath --value)
+if [ -z "$fragment" ] || [ "$(readlink -f "$fragment")" != "$(readlink -f "$PACKAGED_UNIT")" ]; then
+    printf 'Packaged unit did not resolve after migration: %s\n' "$fragment" >&2
+    exit 1
+fi
+
+case "$was_enabled" in
+    1) systemctl --user enable "$UNIT" ;;
+    2) systemctl --user enable --runtime "$UNIT" ;;
+    *) systemctl --user disable "$UNIT" ;;
+esac
+if [ "$was_active" -eq 1 ]; then
+    systemctl --user start "$UNIT"
+else
+    systemctl --user stop "$UNIT"
+fi
+
+final_active=$(systemctl --user is-active "$UNIT" 2>/dev/null || true)
+final_enabled=$(systemctl --user is-enabled "$UNIT" 2>/dev/null || true)
+if [ "$was_active" -eq 1 ] && [ "$final_active" != active ]; then
+    printf 'Failed to restore active state: %s\n' "$final_active" >&2
+    exit 1
+fi
+if [ "$was_active" -eq 0 ] && [ "$final_active" = active ]; then
+    printf 'Service unexpectedly active after migration.\n' >&2
+    exit 1
+fi
+case "$final_enabled" in
+    enabled) final_is_enabled=1 ;;
+    enabled-runtime) final_is_enabled=2 ;;
+    *) final_is_enabled=0 ;;
+esac
+if [ "$final_is_enabled" -ne "$was_enabled" ]; then
+    printf 'Failed to restore enabled state: %s\n' "$final_enabled" >&2
+    exit 1
+fi
+for link in "$USER_UNIT_DIR"/*.wants/"$UNIT"
+do
+    [ -L "$link" ] || continue
+    if [ ! -e "$link" ]; then
+        printf 'Dangling startup symlink after migration: %s\n' "$link" >&2
+        exit 1
+    fi
+done
+
+success=1
+rollback_needed=0
+trap - EXIT HUP INT TERM
+printf 'Migration complete.\n'
+printf 'Backup: %s\n' "$BACKUP_DIR"
+printf 'Unit: %s\n' "$fragment"
+printf 'Enabled state: %s\n' "$final_enabled"
+printf 'Active state: %s\n' "$final_active"
